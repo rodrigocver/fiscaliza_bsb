@@ -51,7 +51,9 @@ export async function baixarJson<T>(url: string, tentativas = 3): Promise<T> {
     try {
       return JSON.parse((await baixarArquivo(url)).toString("utf8")) as T;
     } catch (e) {
-      if (!(e instanceof SyntaxError) || i >= tentativas) throw new Error(`JSON inválido em ${url}: ${e}`);
+      // Falhas de rede já passaram pelas esperas de baixarArquivo; repassamos o erro original para não escondê-lo.
+      if (!(e instanceof SyntaxError)) throw e;
+      if (i >= tentativas) throw new Error(`JSON inválido em ${url}: ${e}`);
       await new Promise((r) => setTimeout(r, 60_000 * i));
     }
   }

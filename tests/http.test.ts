@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { descreverErro, ErroHttp, fetchComRetry } from "@/ingest/http";
-import { baixarArquivo } from "@/ingest/util";
+import { baixarArquivo, baixarJson } from "@/ingest/util";
 
 // Erro que o fetch do Node lança quando o servidor não aceita conexão (visto na Câmara em 29/10/2026).
 function falhaDeConexao() {
@@ -43,6 +43,25 @@ describe("fetchComRetry", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
     expect(resultado?.toString()).toBe("a;b\n1;2\n");
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("UND_ERR_CONNECT_TIMEOUT"));
+  });
+
+  it("baixarJson repassa falha de conexão sem chamá-la de JSON inválido", async () => {
+    const fetch = vi.fn().mockRejectedValue(falhaDeConexao());
+    vi.stubGlobal("fetch", fetch);
+
+    const promessa = baixarJson("https://dadosabertos.camara.leg.br/arquivos/orgaos/json/orgaos.json").then(
+      () => {
+        throw new Error("deveria ter falhado");
+      },
+      (e: unknown) => e,
+    );
+    await vi.advanceTimersByTimeAsync(30_000 + 120_000 + 300_000);
+    const erro = await promessa;
+
+    expect(erro).toBeInstanceOf(TypeError);
+    expect(String(erro)).toBe("TypeError: fetch failed");
+    expect(String(erro)).not.toContain("JSON inválido");
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
   it("chamadas de API mantêm as esperas curtas e desistem depois de 4 tentativas", async () => {
