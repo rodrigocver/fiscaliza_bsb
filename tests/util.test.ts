@@ -1,5 +1,23 @@
-import { describe, it, expect } from "vitest";
-import { anosDesde, lerArgumentosIngestao, lotes } from "@/ingest/util";
+import { describe, it, expect, vi } from "vitest";
+import { fetchComRetry } from "@/ingest/http";
+import { anosDesde, baixarJson, lerArgumentosIngestao, lotes } from "@/ingest/util";
+
+vi.mock("@/ingest/http", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/ingest/http")>()),
+  fetchComRetry: vi.fn(),
+}));
+
+describe("baixarJson", () => {
+  it("baixarJson não rotula falha de rede como JSON inválido", async () => {
+    const falhaDeRede = new TypeError("fetch failed");
+    vi.mocked(fetchComRetry).mockRejectedValue(falhaDeRede);
+
+    const erro = await baixarJson("https://exemplo.invalido/eventos.json").catch((e: unknown) => e);
+
+    expect(erro).toBe(falhaDeRede);
+    expect(String(erro)).not.toMatch(/JSON inválido/);
+  });
+});
 
 describe("lerArgumentosIngestao", () => {
   it("mantém todas as tarefas quando não há --desde", () => {
